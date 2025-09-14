@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tomocha - Your Wellness Companion</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f7f7;
+        }
+        .chat-bubble.user {
+            background-color: #5A67D8;
+            color: white;
+            align-self: flex-end;
+            border-bottom-right-radius: 4px;
+        }
+        .chat-bubble.bot {
+            background-color: #F0F4F8;
+            color: #1A202C;
+            border-bottom-left-radius: 4px;
+        }
+        .chat-container {
+            overflow-y: auto;
+            scroll-behavior: smooth;
+        }
+        #typing-indicator {
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0% { opacity: 0.5; }
+            50% { opacity: 1; }
+            100% { opacity: 0.5; }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen">
+
+    <!-- Main Container -->
+    <div class="flex flex-col w-full max-w-2xl h-[90vh] bg-white rounded-2xl shadow-xl overflow-hidden border border-gray-300">
+
+        <!-- Header -->
+        <header class="bg-gradient-to-r from-indigo-700 to-blue-700 p-4 shadow-sm border-b border-gray-200 fixed top-0 w-full max-w-2xl">
+            <h1 class="text-2xl font-extrabold text-white">Tomocha</h1>
+            <p class="text-sm text-indigo-100">Your Personal Wellness Companion</p>
+        </header>
+
+        <!-- Chat History -->
+        <div id="chat-history" class="chat-container flex-grow p-6 space-y-4 pt-20">
+            <div class="flex items-start">
+                <div class="chat-bubble bot p-4 rounded-xl max-w-[80%] shadow-sm">
+                    <p>Hello! I am Tomocha, your wellness companion. How can I help you today?</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Chat Input -->
+        <div class="p-4 bg-white border-t border-gray-200">
+            <div class="flex items-center space-x-3">
+                <input type="text" id="chat-input" placeholder="Type your message..."
+                       class="flex-grow p-3 rounded-xl bg-gray-50 border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors">
+                <button id="send-button"
+                        class="bg-indigo-600 text-white p-3 rounded-full shadow-lg hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-colors">
+                    <i class="fa-solid fa-paper-plane"></i>
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const chatHistory = document.getElementById('chat-history');
+        const chatInput = document.getElementById('chat-input');
+        const sendButton = document.getElementById('send-button');
+
+        // This is the webhook URL from your n8n Chat Trigger node.
+        const webhookUrl = 'https://tomocha.app.n8n.cloud/webhook/b5a34f5b-a769-4497-b113-07cd26a8babe/chat';
+
+        // Function to create and append a new chat message bubble
+        function createMessageBubble(message, sender) {
+            const bubbleContainer = document.createElement('div');
+            bubbleContainer.classList.add('flex', 'items-start');
+            if (sender === 'user') {
+                bubbleContainer.classList.add('justify-end');
+            }
+
+            const bubble = document.createElement('div');
+            bubble.classList.add('chat-bubble', sender, 'p-4', 'rounded-xl', 'max-w-[80%]', 'shadow-md');
+            
+            // For a simple demo, we'll just display it as plain text. 
+            // For a more advanced version, you would use a library like 'marked.js' to render Markdown.
+            bubble.textContent = message;
+
+            bubbleContainer.appendChild(bubble);
+            chatHistory.appendChild(bubbleContainer);
+            
+            // Auto-scroll to the latest message
+            chatHistory.scrollTop = chatHistory.scrollHeight;
+            return bubbleContainer; // Return the container for the typing indicator
+        }
+
+        // Function to send the message to the n8n webhook
+        async function sendMessage() {
+            const userMessage = chatInput.value.trim();
+            if (userMessage === '') return;
+
+            // Display the user's message immediately
+            createMessageBubble(userMessage, 'user');
+            chatInput.value = '';
+
+            // Show a "typing" indicator
+            const typingIndicatorContainer = createMessageBubble('...', 'bot');
+            typingIndicatorContainer.id = 'typing-indicator';
+            
+            try {
+                const response = await fetch(webhookUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        chatInput: userMessage
+                    }),
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                // Read the response as JSON
+                const botResponse = await response.json();
+                
+                console.log('Raw n8n response:', botResponse);
+                
+                // Remove the typing indicator
+                const indicator = document.getElementById('typing-indicator');
+                if (indicator) {
+                    indicator.remove();
+                }
+                
+                createMessageBubble(botResponse.text, 'bot');
+
+            } catch (error) {
+                console.error('Error:', error);
+                
+                const indicator = document.getElementById('typing-indicator');
+                if (indicator) {
+                    indicator.remove();
+                }
+                
+                createMessageBubble('Oops! Something went wrong. Please try again.', 'bot');
+            }
+        }
+
+        // Event listeners
+        sendButton.addEventListener('click', sendMessage);
+        chatInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        });
+
+    </script>
+</body>
+</html>
